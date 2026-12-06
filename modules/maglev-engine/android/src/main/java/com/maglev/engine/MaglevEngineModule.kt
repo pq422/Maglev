@@ -442,6 +442,9 @@ class MaglevEngineModule : Module() {
         AsyncFunction("exportDebugLog") { promise: Promise ->
             io(promise) { EngineHost.exportDebugLog() }
         }
+        AsyncFunction("getCrashRecords") { promise: Promise ->
+            io(promise) { EngineHost.crashRecords() }
+        }
         AsyncFunction("shareDebugLog") { uri: String, promise: Promise ->
             io(promise) { EngineHost.shareDebugLog(uri) }
         }

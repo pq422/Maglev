@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { Screen, EmptyBlock } from '../components/ui';
@@ -13,6 +13,7 @@ export default function EngineErrorScreen() {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { engineStatus, retryEngine } = useMaglevEngine();
+  const [copied, setCopied] = useState(false);
   const failure = engineFailureAction(engineStatus.kind === 'unavailable' ? engineStatus.code : undefined);
   const message = engineStatus.kind === 'starting'
     ? 'The downloader took too long to start.'
@@ -23,13 +24,33 @@ export default function EngineErrorScreen() {
       empty.engineError.title,
       message,
       `Platform: ${Platform.OS} ${String(Platform.Version)}`,
-    ].join('\n');
+      `Engine state: ${engineStatus.kind}`,
+      engineStatus.kind === 'unavailable' && engineStatus.code ? `Engine error code: ${engineStatus.code}` : '',
+      `Captured at: ${new Date().toISOString()}`,
+    ].filter(Boolean);
     try {
-      await Clipboard.setStringAsync(details);
+      const crashRecords = await maglevEngine.getCrashRecords().catch(() => null);
+      if (crashRecords?.ok && crashRecords.text.trim()) {
+        details.push('\n== Newly captured crash records ==\n' + crashRecords.text);
+      }
+      const debugLog = await maglevEngine.exportDebugLog().catch(() => null);
+      if (debugLog?.ok && debugLog.copyText) {
+        details.push('\n== Redacted app debug log (bounded for clipboard) ==\n' + debugLog.copyText);
+      } else {
+        details.push(`\nDebug log unavailable: ${debugLog?.ok === false ? debugLog.code : 'native bridge did not return log text'}`);
+      }
+      await Clipboard.setStringAsync(details.join('\n'));
+      setCopied(true);
     } catch {
-      // Clipboard unavailable; nothing else to do.
+      // Keep the screen open; if log export fails, still copy the basic timeout details.
+      try {
+        await Clipboard.setStringAsync(details.join('\n'));
+        setCopied(true);
+      } catch {
+        // Clipboard unavailable; nothing else to do.
+      }
     }
-  }, [message]);
+  }, [engineStatus, message]);
 
   // Pick folder again: choose a folder (it is persisted as the target), then start the engine.
   const primaryPress = useCallback(async () => {
@@ -55,7 +76,7 @@ export default function EngineErrorScreen() {
           secondary={
             failure.action === 'pickFolder'
               ? { label: START_ENGINE_LABEL, onPress: () => void retryEngine() }
-              : { label: 'Copy details', onPress: copyDetails }
+              : { label: copied ? 'Copied' : 'Copy details', onPress: copyDetails }
           }
         />
       </View>

@@ -39,7 +39,7 @@ import {
 } from '../utils/optimistic';
 import { sameJob, shareRows } from '../components/transfers/snapshots';
 import { router } from 'expo-router';
-import { notices } from '../constants/copy';
+import { crashReportCopy, notices } from '../constants/copy';
 import { OPEN_TORRENT_LABEL, resumableIds, resumeFailedOnFiles, resumeFailureNotice } from '../components/transfers/resumeRules';
 import { isAddableLink } from '../utils/addableLink';
 import { noteRemoved, recordSnapshot } from '../utils/stats';
@@ -91,6 +91,8 @@ const CACHE_SAVE_EVERY_MS = 5000;
 const ERROR_NOTICE_MS = 4000;
 
 interface EngineContextType {
+  startupCrashReport: string;
+  continueStartup: () => void;
   telemetry: TransferAggregate;
   clipboardMagnet: string | null;
   checkClipboard: () => Promise<void>;
@@ -196,7 +198,7 @@ type ActionKeys =
 /** Every function the engine offers. Identities never change, so reading this never re-renders on a tick. */
 export type EngineActions = Pick<EngineContextType, ActionKeys>;
 /** Engine start state only. Changes at start, restart and failure, never on a telemetry tick. */
-export type EngineStatusValue = Pick<EngineContextType, 'engineStatus' | 'hasCachedList'>;
+export type EngineStatusValue = Pick<EngineContextType, 'engineStatus' | 'hasCachedList' | 'startupCrashReport' | 'continueStartup'>;
 /** Rows, link downloads and whether they came from the engine. Changes on a telemetry tick. */
 export type EngineTelemetryValue = Pick<EngineContextType, 'telemetry' | 'downloads' | 'debridJobs' | 'listsLive'>;
 /** Slow-moving state: network, storage, permissions, clipboard. */
@@ -386,6 +388,13 @@ export const EngineProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [notice, setNotice] = useState<EngineNotice | null>(null);
   const [clipboardMagnet, setClipboardMagnet] = useState<string | null>(null);
   const [engineStatus, setEngineStatus] = useState<EngineStatus>(maglevEngine.engineStatus);
+  const [startupCrashReport, setStartupCrashReport] = useState('');
+  const startupGate = useRef<(() => void) | null>(null);
+  const continueStartup = useCallback(() => {
+    setStartupCrashReport('');
+    startupGate.current?.();
+    startupGate.current = null;
+  }, []);
   const [restartRequired, setRestartRequired] = useState(maglevEngine.restartRequired);
   const [configWarning, setConfigWarning] = useState<string | null>(maglevEngine.configWarning);
   const [isNative, setIsNative] = useState(maglevEngine.isNativeMode());
@@ -672,6 +681,15 @@ export const EngineProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     const offStorage = maglevEngine.onStorageStatus((s) => setStorageStatus(s));
 
     const start = async () => {
+      // Read the previous process' native crash record before starting Rust/native engine code again.
+      // If a report exists, keep the engine stopped until the user has seen or copied it.
+      const report = await maglevEngine.getCrashRecords().catch(() => null);
+      if (cancelled) return;
+      if (report?.ok && report.text.trim()) {
+        setStartupCrashReport(report.text);
+        await new Promise<void>((resolve) => { startupGate.current = resolve; });
+        if (cancelled) return;
+      }
       const status = await maglevEngine.start(settingsStore.getSettings());
       if (cancelled) return;
       syncState();
@@ -1237,7 +1255,7 @@ export const EngineProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       setDownloadLimits, removeDownload, refreshDownloadUrl,
     ]
   );
-  const status = useMemo<EngineStatusValue>(() => ({ engineStatus, hasCachedList }), [engineStatus, hasCachedList]);
+  const status = useMemo<EngineStatusValue>(() => ({ engineStatus, hasCachedList, startupCrashReport, continueStartup }), [engineStatus, hasCachedList, startupCrashReport, continueStartup]);
   const telemetryValue = useMemo<EngineTelemetryValue>(() => ({ telemetry, downloads, debridJobs, listsLive }), [telemetry, downloads, debridJobs, listsLive]);
   const noticeValue = useMemo<EngineNoticeValue>(() => ({ notice }), [notice]);
   const completedValue = useMemo<EngineCompletedValue>(() => ({ lastCompleted }), [lastCompleted]);

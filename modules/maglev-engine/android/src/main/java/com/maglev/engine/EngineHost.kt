@@ -2355,6 +2355,12 @@ object EngineHost {
         }
     }
 
+    /** Returns newly captured crash/exit records once so the app can show them after startup. */
+    fun crashRecords(): Map<String, Any?> {
+        val c = requireCtx() ?: return Json.failure("ENGINE_UNAVAILABLE", "Module is not attached")
+        return linkedMapOf("ok" to true, "text" to CrashStore.takeUnseen(c))
+    }
+
     /** JS shareDebugLog: only a uri from [exportDebugLog] (our FileProvider, cache/debug) is accepted. */
     fun shareDebugLog(uri: String): Map<String, Any?> {
         val c = requireCtx() ?: return Json.failure("ENGINE_UNAVAILABLE", "Module is not attached")

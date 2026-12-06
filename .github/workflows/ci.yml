@@ -30,6 +30,11 @@ on:
         description: 'Run as a pull request into this branch would (docs-only skips, changed models only). Empty: everything'
         type: string
         default: ''
+      android_abi:
+        description: 'ABI for a manual APK build'
+        type: choice
+        options: [arm64-v8a, armeabi-v7a]
+        default: arm64-v8a
   # Nightly, on dev's tree: every model (no skipping) and every build. GitHub runs scheduled workflows only on the
   # default branch (main), so the jobs check out dev themselves (SOURCE_REF below).
   schedule:
@@ -350,9 +355,9 @@ jobs:
       cache-so: true
       # The Cargo caches: pushes to dev and main only, as in Rust tests (the 10 GB cap).
       save-cache: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main') }}
-      # Pushes to dev and main, pull requests into main and the nightly run build all three ABIs; com.maglev.pr builds
-      # (pull requests into dev and other branches, runs by hand) build arm64 only. Same rule as MAGLEV_ABIS in `apk`.
-      abis: ${{ (github.event_name == 'push' || github.event_name == 'schedule' || github.base_ref == 'main') && 'arm64-v8a,armeabi-v7a,x86_64' || 'arm64-v8a' }}
+      # Pushes to dev and main, pull requests into main and the nightly run build all three ABIs; manual builds can
+      # select arm64-v8a or armeabi-v7a. Other com.maglev.pr builds remain arm64 only. Same rule as MAGLEV_ABIS below.
+      abis: ${{ (github.event_name == 'workflow_dispatch' && inputs.android_abi == 'armeabi-v7a') && 'armeabi-v7a' || ((github.event_name == 'push' || github.event_name == 'schedule' || github.base_ref == 'main') && 'arm64-v8a,armeabi-v7a,x86_64' || 'arm64-v8a') }}
 
   apk:
     name: Build APK
@@ -363,11 +368,12 @@ jobs:
     env:
       ANDROID_HOME: /usr/local/lib/android/sdk
       GRADLE_OPTS: "-Xmx4g -Dorg.gradle.jvmargs=-Xmx4g -Dorg.gradle.daemon=false -Dorg.gradle.caching=true"
-      # com.maglev.pr builds (pull requests into dev and other branches, runs by hand) build arm64 only, with no
-      # universal APK (plugins/withAbiSplits.js). Pushes to dev and main, pull requests into main and the nightly run
+      # com.maglev.pr builds (pull requests into dev and other branches) build arm64 only; a manual run can select
+      # arm64-v8a or armeabi-v7a, with no universal APK (plugins/withAbiSplits.js). Pushes to dev and main,
+      # pull requests into main and the nightly run
       # build all three plus the universal APK: main reuses a pull request's set when nothing changed (job reuse), and
       # release-apk.yml reuses main's `apks` artifact (app-{universal,arm64-v8a,armeabi-v7a,x86_64}-release.apk).
-      MAGLEV_ABIS: ${{ (github.event_name == 'push' || github.event_name == 'schedule' || github.base_ref == 'main') && 'arm64-v8a,armeabi-v7a,x86_64' || 'arm64-v8a' }}
+      MAGLEV_ABIS: ${{ (github.event_name == 'workflow_dispatch' && inputs.android_abi == 'armeabi-v7a') && 'armeabi-v7a' || ((github.event_name == 'push' || github.event_name == 'schedule' || github.base_ref == 'main') && 'arm64-v8a,armeabi-v7a,x86_64' || 'arm64-v8a') }}
       # "release" (com.maglev) for pushes to main and dev, which the job `sign` re-signs, and for pull requests into
       # main, which main re-signs. "pr" (com.maglev.pr) for everything else.
       MAGLEV_APP_VARIANT: ${{ ((github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev')) || (github.event_name == 'pull_request' && github.base_ref == 'main')) && 'release' || 'pr' }}

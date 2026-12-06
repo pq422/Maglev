@@ -44,6 +44,14 @@ export const glossary = {
   source: { use: 'source', avoid: [/\bprovider\b/i, /\bindexer\b/i] },
 } as const;
 
+export const crashReportCopy = {
+  title: 'Maglev closed unexpectedly',
+  intro: 'A report was saved on this phone. It has not been sent.',
+  copy: 'Copy report',
+  copied: 'Report copied',
+  close: 'Close and retry downloader',
+} as const;
+
 /** Words that may be written in capitals. */
 export const ACRONYMS = ['VPN', 'URL', 'RSS', 'SD', 'DHT', 'IP', 'ID', 'USB', 'UI', 'OK', 'API', 'VLC', 'HTTP', 'HTTPS', 'UPnP'] as const;
 

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { View } from 'react-native';
+import { Text, View } from 'react-native';
 import { Stack, SplashScreen, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -10,6 +10,7 @@ import { EngineProvider, useEngineStatus } from '../context/EngineContext';
 import { useVideoSiteRefresh } from '../components/transfers/useVideoSiteRefresh';
 import NavigationBarSync from '../components/NavigationBarSync';
 import { NoticeHost } from '../components/ui/NoticeHost';
+import { Button, Dialog } from '../components/ui';
 import { StarPrompt } from '../components/StarPrompt';
 import { HighlightSheet } from '../components/HighlightSheet';
 import { ShareHandoff } from '../components/ShareHandoff';
@@ -20,6 +21,9 @@ import { endPrivateSiteChoices, privateSession } from '../utils/browser/privateS
 import { startUpdates } from '../utils/update';
 import { useSubtitleRequests } from '../components/subtitles/useSubtitleRequests';
 import { installGlobalHandler, setCurrentRoute } from '../utils/crashLog';
+import * as Clipboard from 'expo-clipboard';
+import { crashReportCopy } from '../constants/copy';
+import { type } from '../constants/theme';
 
 // Record uncaught JS errors on this phone, then let React Native handle them as before.
 installGlobalHandler();
@@ -74,8 +78,9 @@ function AppNavigation() {
     [colors.bg],
   );
   const { settings } = useSettings();
-  const { engineStatus, hasCachedList } = useEngineStatus();
+  const { engineStatus, hasCachedList, startupCrashReport: crashReport, continueStartup } = useEngineStatus();
   const [timedOut, setTimedOut] = useState(false);
+  const [reportCopied, setReportCopied] = useState(false);
   // Decided once, from the route the app was launched into: a later link must never unmount the shell.
   const pathname = usePathname();
   useEffect(() => setCurrentRoute(pathname ?? ''), [pathname]);
@@ -95,8 +100,8 @@ function AppNavigation() {
   }, [starting]);
 
   useEffect(() => {
-    if (resolved) SplashScreen.hideAsync().catch(() => {});
-  }, [resolved]);
+    if (resolved || crashReport) SplashScreen.hideAsync().catch(() => {});
+  }, [resolved, crashReport]);
 
   // H4 cold start: open history, then wipe or prune. Never blocks render; the History screen waits on it itself.
   useEffect(() => {
@@ -121,8 +126,31 @@ function AppNavigation() {
     return startUpdates();
   }, [engineReady]);
 
-  // Native splash stays up (see preventAutoHideAsync); render the background only, no navigator, until resolved.
-  if (!resolved) return <View style={{ flex: 1, backgroundColor: colors.bg }} />;
+  const startupCrashDialog = (
+    <Dialog
+      visible={crashReport.length > 0}
+      onClose={continueStartup}
+      title={crashReportCopy.title}
+      icon="warning"
+      testID="startup-crash-report"
+      actions={
+        <>
+          <Button label={reportCopied ? crashReportCopy.copied : crashReportCopy.copy} fullWidth onPress={() => {
+            void Clipboard.setStringAsync(crashReport).then(() => setReportCopied(true)).catch(() => {});
+          }} />
+          <Button label={crashReportCopy.close} variant="secondary" fullWidth onPress={continueStartup} />
+        </>
+      }
+    >
+      <>
+        <Text style={{ ...type.body, fontSize: type.size.base, color: colors.textMuted, lineHeight: 20 }}>{crashReportCopy.intro}</Text>
+        <Text style={{ ...type.mono, fontSize: type.size.sm, color: colors.textMuted, lineHeight: 17, marginTop: 12 }} selectable>{crashReport}</Text>
+      </>
+    </Dialog>
+  );
+
+  // Keep the native splash only until a saved report is ready; then show it without starting the engine.
+  if (!resolved) return <><View style={{ flex: 1, backgroundColor: colors.bg }} />{startupCrashDialog}</>;
 
   const unavailable = engineStatus.kind === 'unavailable' || (starting && !cachedBoot);
   const onboarding = !unavailable && !settings.onboarded;
@@ -238,6 +266,7 @@ function AppNavigation() {
       {main ? <HighlightSheet /> : null}
       {/* After HighlightSheet: its effect must be listening before a waiting link is taken. */}
       {main ? <ShareHandoff /> : null}
+      {startupCrashDialog}
     </>
   );
 }

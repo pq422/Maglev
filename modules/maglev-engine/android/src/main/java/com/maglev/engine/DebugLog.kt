@@ -89,6 +89,7 @@ object DebugLogRedactor {
 object DebugLog {
     private const val MAX_LOGCAT_LINES = 2000
     private const val MAX_BYTES = 2 * 1024 * 1024
+    private const val MAX_COPY_CHARS = 32_000
     private const val DIR = "debug"
     private const val LOGCAT_TIMEOUT_MS = 5000L
 
@@ -101,6 +102,7 @@ object DebugLog {
         head.append(configText(effectiveConfigJson))
         // The updater's last events (utils/update/audit.ts, update/UpdateAudit.kt): why an update did or didn't arrive.
         head.append("\n\n== Updates ==\n").append(updatesText(c))
+        head.append("\n\n== Crashes and exits ==\n").append(CrashStore.reportSection(c))
         head.append("\n\n== Log (last ").append(MAX_LOGCAT_LINES).append(" lines) ==\n")
         // Saved debrid keys are removed by their exact text too, wherever they appear.
         val secrets = com.maglev.engine.debrid.DebridTokenStore.usableKeys(c).values
@@ -118,7 +120,12 @@ object DebugLog {
         // Older files go only after the new one is safely written.
         dir.listFiles()?.forEach { if (it.name != file.name) it.delete() }
         val uri = FileProvider.getUriForFile(c, FileActions.authority(c), file)
-        return linkedMapOf("ok" to true, "uri" to uri.toString())
+        val copyText = if (text.length <= MAX_COPY_CHARS) text else {
+            val headChars = 8_000
+            val tailChars = MAX_COPY_CHARS - headChars - 64
+            text.take(headChars) + "\n\n...[middle of log omitted for clipboard size]...\n\n" + text.takeLast(tailChars)
+        }
+        return linkedMapOf("ok" to true, "uri" to uri.toString(), "copyText" to copyText)
     }
 
     private fun header(c: Context): String {
@@ -128,6 +135,7 @@ object DebugLog {
         return buildString {
             append("Maglev ").append(info.versionName).append(" (").append(code).append(")\n")
             append("Device: ").append(Build.MANUFACTURER).append(' ').append(Build.MODEL).append('\n')
+            append("ABIs: ").append(Build.SUPPORTED_ABIS.joinToString(", ")).append('\n')
             append("Android ").append(Build.VERSION.RELEASE).append(" (API ").append(Build.VERSION.SDK_INT).append(")")
         }
     }
