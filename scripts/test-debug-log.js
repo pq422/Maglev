@@ -29,7 +29,7 @@ const copy = read('constants/aboutCopy.ts');
 const index = read('utils/settingsIndex.ts');
 
 console.log('TS API');
-check('types: exportDebugLog(): Promise<EngineResult<{ uri: string }>>', /exportDebugLog\(\): Promise<EngineResult<\{ uri: string \}>>;/.test(types));
+check('types: exportDebugLog exposes uri and optional bounded copyText', /exportDebugLog\(\): Promise<EngineResult<\{ uri: string; copyText\?: string \}>>;/.test(types));
 check('types: shareDebugLog(uri)', /shareDebugLog\(uri: string\): Promise<EngineResult>;/.test(types));
 check('bridge routes exportDebugLog and shareDebugLog', /route\('exportDebugLog'\)/.test(bridge) && /route\('shareDebugLog', uri\)/.test(bridge));
 check('both are read-class methods', /export const READ_METHODS[^;]*'exportDebugLog'[^;]*'shareDebugLog'/s.test(bridge));
@@ -40,6 +40,7 @@ check('module exposes exportDebugLog off the main thread (io)', /AsyncFunction\(
 check('module exposes shareDebugLog through io', /AsyncFunction\("shareDebugLog"\)[\s\S]{0,140}EngineHost\.shareDebugLog\(uri\)/.test(mod));
 check('host only shares uris of its own FileProvider debug_log path', /FileActions\.authority\(c\)/.test(host) && /"debug_log"/.test(host));
 check('log file lives in cache/debug and replaces older ones', /File\(c\.cacheDir, DIR\)/.test(log) && /DIR = "debug"/.test(log) && /listFiles\(\)\?\.forEach \{ if \(it\.name != file\.name\) it\.delete\(\) \}/.test(log));
+check('bounded clipboard payload includes device ABI and is returned with the share uri', /MAX_COPY_CHARS = 32_000/.test(log) && /copyText/.test(log) && /Build.SUPPORTED_ABIS/.test(log));
 check('file holds version, device, Android, settings and 2,000 logcat lines',
   /info\.versionName/.test(log) && /Build\.MANUFACTURER/.test(log) && /Build\.MODEL/.test(log) && /Build\.VERSION\.SDK_INT/.test(log)
   && /MAX_LOGCAT_LINES = 2000/.test(log) && /"logcat", "-d", "-v", "threadtime", "--pid"/.test(log));
