@@ -48,7 +48,8 @@ export const crashReportCopy = {
   title: 'Maglev closed unexpectedly',
   intro: 'A report was saved on this phone. It has not been sent.',
   copy: 'Copy report',
-  close: 'Close',
+  copied: 'Report copied',
+  close: 'Close and retry downloader',
 } as const;
 
 /** Words that may be written in capitals. */

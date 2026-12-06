@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { Screen, EmptyBlock } from '../components/ui';
@@ -13,6 +13,7 @@ export default function EngineErrorScreen() {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { engineStatus, retryEngine } = useMaglevEngine();
+  const [copied, setCopied] = useState(false);
   const failure = engineFailureAction(engineStatus.kind === 'unavailable' ? engineStatus.code : undefined);
   const message = engineStatus.kind === 'starting'
     ? 'The downloader took too long to start.'
@@ -26,6 +27,7 @@ export default function EngineErrorScreen() {
     ].join('\n');
     try {
       await Clipboard.setStringAsync(details);
+      setCopied(true);
     } catch {
       // Clipboard unavailable; nothing else to do.
     }
@@ -55,7 +57,7 @@ export default function EngineErrorScreen() {
           secondary={
             failure.action === 'pickFolder'
               ? { label: START_ENGINE_LABEL, onPress: () => void retryEngine() }
-              : { label: 'Copy details', onPress: copyDetails }
+              : { label: copied ? 'Copied' : 'Copy details', onPress: copyDetails }
           }
         />
       </View>

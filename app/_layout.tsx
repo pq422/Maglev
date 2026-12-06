@@ -80,6 +80,7 @@ function AppNavigation() {
   const { settings } = useSettings();
   const { engineStatus, hasCachedList, startupCrashReport: crashReport, continueStartup } = useEngineStatus();
   const [timedOut, setTimedOut] = useState(false);
+  const [reportCopied, setReportCopied] = useState(false);
   // Decided once, from the route the app was launched into: a later link must never unmount the shell.
   const pathname = usePathname();
   useEffect(() => setCurrentRoute(pathname ?? ''), [pathname]);
@@ -134,8 +135,8 @@ function AppNavigation() {
       testID="startup-crash-report"
       actions={
         <>
-          <Button label={crashReportCopy.copy} fullWidth onPress={() => {
-            void Clipboard.setStringAsync(crashReport).then(continueStartup).catch(() => {});
+          <Button label={reportCopied ? crashReportCopy.copied : crashReportCopy.copy} fullWidth onPress={() => {
+            void Clipboard.setStringAsync(crashReport).then(() => setReportCopied(true)).catch(() => {});
           }} />
           <Button label={crashReportCopy.close} variant="secondary" fullWidth onPress={continueStartup} />
         </>

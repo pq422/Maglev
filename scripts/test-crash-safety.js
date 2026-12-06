@@ -69,6 +69,9 @@ const check = (name, ok) => {
   const es = read('components/ErrorScreen.tsx');
   check('error screen has Reload (retry) and Copy crash report', /retry\(\)/.test(es) && /errorScreenCopy\.copy/.test(es) && /recordCrash\(error/.test(es));
   check('error screen does not need the theme provider', !/useTheme/.test(es));
+  const engineError = read('app/engine-error.tsx');
+  const copyDetailsCallback = engineError.split('const copyDetails = useCallback')[1]?.split('  // Pick folder')[0] ?? '';
+  check('engine timeout Copy details only copies and confirms in place', /Clipboard\.setStringAsync\(details\)[\s\S]*setCopied\(true\)/.test(copyDetailsCallback) && /copied \? 'Copied' : 'Copy details'/.test(engineError) && !/retryEngine/.test(copyDetailsCallback));
   const about = read('app/settings/about.tsx');
   check('About shows copy and clear only when the log has entries', /crashCount > 0/.test(about) && /clearCrashLog/.test(about) && /copyCrashReport/.test(about));
   const copy = read('constants/copy.ts');
@@ -80,7 +83,7 @@ const check = (name, ok) => {
   check('Android exit history is limited to abnormal reasons and runs on API 30+', /getHistoricalProcessExitReasons/.test(nativeStore) && /Build\.VERSION\.SDK_INT >= Build\.VERSION_CODES\.R/.test(nativeStore) && /REASON_CRASH_NATIVE/.test(nativeStore) && /REASON_ANR/.test(nativeStore));
   check('native diagnostics are private, redacted, bounded, and retained after display', /filesDir, DIR/.test(nativeStore) && /DebugLogRedactor\.redact/.test(nativeStore) && /MAX_RECORDS = 10/.test(nativeStore) && /MAX_CHARS/.test(nativeStore) && /getCrashRecords/.test(read('modules/maglev-engine/android/src/main/java/com/maglev/engine/MaglevEngineModule.kt')));
   check('seen crash report filenames stay bounded and use Kotlin List operations', /\.sorted\(\)\.takeLast\(50\)\.toSet\(\)/.test(nativeStore));
-  check('startup reads reports before engine start and gates engine until report is dismissed', /getCrashRecords\(\)/.test(read('context/EngineContext.tsx')) && /startupGate\.current/.test(read('context/EngineContext.tsx')) && /await maglevEngine\.start/.test(read('context/EngineContext.tsx')) && /startup-crash-report/.test(rootLayout) && /continueStartup/.test(rootLayout) && /Clipboard\.setStringAsync\(crashReport\)/.test(rootLayout) && /CrashStore\.reportSection/.test(read('modules/maglev-engine/android/src/main/java/com/maglev/engine/DebugLog.kt')));
+  check('startup reads reports before engine start and gates engine until report is dismissed', /getCrashRecords\(\)/.test(read('context/EngineContext.tsx')) && /startupGate\.current/.test(read('context/EngineContext.tsx')) && /await maglevEngine\.start/.test(read('context/EngineContext.tsx')) && /startup-crash-report/.test(rootLayout) && /continueStartup/.test(rootLayout) && /Clipboard\.setStringAsync\(crashReport\)\.then\(\(\) => setReportCopied\(true\)\)/.test(rootLayout) && !/setStringAsync\(crashReport\)\.then\(continueStartup\)/.test(rootLayout) && /CrashStore\.reportSection/.test(read('modules/maglev-engine/android/src/main/java/com/maglev/engine/DebugLog.kt')));
   check('boundary handbook documents the bridge addition', /`getCrashRecords\(\)`/.test(read('handbook/engine-boundary.md')));
 
   console.log(failed ? `\n${failed} failed` : '\ncrash safety: all passed');
