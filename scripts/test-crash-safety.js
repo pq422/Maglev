@@ -75,6 +75,13 @@ const check = (name, ok) => {
   check('copy: title and reload text', /Something went wrong/.test(copy) && /reload: 'Reload'/.test(copy));
   check('nothing is sent anywhere', !/fetch\(|XMLHttpRequest/.test(read('utils/crashLog.ts')));
 
+  const nativeStore = read('modules/maglev-engine/android/src/main/java/com/maglev/engine/CrashStore.kt');
+  check('Android crash handler is installed by an early provider', /class CrashInitProvider/.test(nativeStore) && /Thread\.setDefaultUncaughtExceptionHandler/.test(nativeStore) && /android:initOrder="1000"/.test(read('modules/maglev-engine/android/src/main/AndroidManifest.xml')));
+  check('Android exit history is limited to abnormal reasons and runs on API 30+', /getHistoricalProcessExitReasons/.test(nativeStore) && /Build\.VERSION\.SDK_INT >= Build\.VERSION_CODES\.R/.test(nativeStore) && /REASON_CRASH_NATIVE/.test(nativeStore) && /REASON_ANR/.test(nativeStore));
+  check('native diagnostics are private, redacted, bounded, and retained after display', /filesDir, DIR/.test(nativeStore) && /DebugLogRedactor\.redact/.test(nativeStore) && /MAX_RECORDS = 10/.test(nativeStore) && /MAX_CHARS/.test(nativeStore) && /getCrashRecords/.test(read('modules/maglev-engine/android/src/main/java/com/maglev/engine/MaglevEngineModule.kt')));
+  check('startup shows new records and exposes copy/close actions', /getCrashRecords\(\)/.test(rootLayout) && /startup-crash-report/.test(rootLayout) && /Clipboard\.setStringAsync\(crashReport\)/.test(rootLayout) && /CrashStore\.reportSection/.test(read('modules/maglev-engine/android/src/main/java/com/maglev/engine/DebugLog.kt')));
+  check('boundary handbook documents the bridge addition', /`getCrashRecords\(\)`/.test(read('handbook/engine-boundary.md')));
+
   console.log(failed ? `\n${failed} failed` : '\ncrash safety: all passed');
   process.exit(failed ? 1 : 0);
 })();

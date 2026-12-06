@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { View } from 'react-native';
+import { Text, View } from 'react-native';
 import { Stack, SplashScreen, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -10,6 +10,7 @@ import { EngineProvider, useEngineStatus } from '../context/EngineContext';
 import { useVideoSiteRefresh } from '../components/transfers/useVideoSiteRefresh';
 import NavigationBarSync from '../components/NavigationBarSync';
 import { NoticeHost } from '../components/ui/NoticeHost';
+import { Button, Dialog } from '../components/ui';
 import { StarPrompt } from '../components/StarPrompt';
 import { HighlightSheet } from '../components/HighlightSheet';
 import { ShareHandoff } from '../components/ShareHandoff';
@@ -20,6 +21,10 @@ import { endPrivateSiteChoices, privateSession } from '../utils/browser/privateS
 import { startUpdates } from '../utils/update';
 import { useSubtitleRequests } from '../components/subtitles/useSubtitleRequests';
 import { installGlobalHandler, setCurrentRoute } from '../utils/crashLog';
+import * as Clipboard from 'expo-clipboard';
+import { crashReportCopy } from '../constants/copy';
+import { type } from '../constants/theme';
+import { maglevEngine } from 'maglev-engine';
 
 // Record uncaught JS errors on this phone, then let React Native handle them as before.
 installGlobalHandler();
@@ -76,6 +81,8 @@ function AppNavigation() {
   const { settings } = useSettings();
   const { engineStatus, hasCachedList } = useEngineStatus();
   const [timedOut, setTimedOut] = useState(false);
+  const [crashReport, setCrashReport] = useState('');
+  const crashCheckStarted = React.useRef(false);
   // Decided once, from the route the app was launched into: a later link must never unmount the shell.
   const pathname = usePathname();
   useEffect(() => setCurrentRoute(pathname ?? ''), [pathname]);
@@ -96,6 +103,16 @@ function AppNavigation() {
 
   useEffect(() => {
     if (resolved) SplashScreen.hideAsync().catch(() => {});
+  }, [resolved]);
+
+  useEffect(() => {
+    if (!resolved || crashCheckStarted.current) return;
+    crashCheckStarted.current = true;
+    let alive = true;
+    void maglevEngine.getCrashRecords().then((result) => {
+      if (alive && result.ok && result.text.trim()) setCrashReport(result.text);
+    }).catch(() => {});
+    return () => { alive = false; };
   }, [resolved]);
 
   // H4 cold start: open history, then wipe or prune. Never blocks render; the History screen waits on it itself.
@@ -238,6 +255,30 @@ function AppNavigation() {
       {main ? <HighlightSheet /> : null}
       {/* After HighlightSheet: its effect must be listening before a waiting link is taken. */}
       {main ? <ShareHandoff /> : null}
+      <Dialog
+        visible={crashReport.length > 0}
+        onClose={() => setCrashReport('')}
+        title={crashReportCopy.title}
+        icon="warning"
+        testID="startup-crash-report"
+        actions={
+          <>
+            <Button
+              label={crashReportCopy.copy}
+              fullWidth
+              onPress={() => {
+                void Clipboard.setStringAsync(crashReport).then(() => setCrashReport('')).catch(() => {});
+              }}
+            />
+            <Button label={crashReportCopy.close} variant="secondary" fullWidth onPress={() => setCrashReport('')} />
+          </>
+        }
+      >
+        <>
+          <Text style={{ ...type.body, fontSize: type.size.base, color: colors.textMuted, lineHeight: 20 }}>{crashReportCopy.intro}</Text>
+          <Text style={{ ...type.mono, fontSize: type.size.sm, color: colors.textMuted, lineHeight: 17, marginTop: 12 }} selectable>{crashReport}</Text>
+        </>
+      </Dialog>
     </>
   );
 }

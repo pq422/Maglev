@@ -108,6 +108,12 @@
         </receiver>
 
         <provider
+            android:name=".CrashInitProvider"
+            android:authorities="${applicationId}.maglev.crashinit"
+            android:exported="false"
+            android:initOrder="1000" />
+
+        <provider
             android:name=".storage.MaglevFileProvider"
             android:authorities="${applicationId}.maglev.fileprovider"
             android:exported="false"

@@ -101,6 +101,7 @@ object DebugLog {
         head.append(configText(effectiveConfigJson))
         // The updater's last events (utils/update/audit.ts, update/UpdateAudit.kt): why an update did or didn't arrive.
         head.append("\n\n== Updates ==\n").append(updatesText(c))
+        head.append("\n\n== Crashes and exits ==\n").append(CrashStore.reportSection(c))
         head.append("\n\n== Log (last ").append(MAX_LOGCAT_LINES).append(" lines) ==\n")
         // Saved debrid keys are removed by their exact text too, wherever they appear.
         val secrets = com.maglev.engine.debrid.DebridTokenStore.usableKeys(c).values
