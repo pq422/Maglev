@@ -47,7 +47,8 @@ object CrashStore {
             }?.sortedByDescending { it.name } ?: emptyList()
             if (files.isEmpty()) return ""
             val out = files.joinToString("\n\n") { it.readText(Charsets.UTF_8) }.take(48 * 1024)
-            prefs.edit().putStringSet(SEEN_FILES, (seen + files.map { it.name }).takeLast(50).toSet()).apply()
+            val boundedSeen = (seen + files.map { it.name }).sorted().takeLast(50).toSet()
+            prefs.edit().putStringSet(SEEN_FILES, boundedSeen).apply()
             out
         } catch (_: Throwable) {
             ""
