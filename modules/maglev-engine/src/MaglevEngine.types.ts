@@ -1247,7 +1247,7 @@ export interface MaglevEngineApi {
    * Debug log. Writes a text file to the app cache (version, phone, settings without secrets,
    * the last 2,000 log lines, URL queries removed) and resolves with its content:// uri. Share it with `shareDebugLog`.
    */
-  exportDebugLog(): Promise<EngineResult<{ uri: string }>>;
+  exportDebugLog(): Promise<EngineResult<{ uri: string; copyText?: string }>>;
   /** New uncaught Android exceptions and prior-process exit reasons, redacted and kept on this phone. */
   getCrashRecords(): Promise<EngineResult<{ text: string }>>;
   /** Opens the system share sheet for a uri `exportDebugLog` returned. */

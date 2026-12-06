@@ -89,6 +89,7 @@ object DebugLogRedactor {
 object DebugLog {
     private const val MAX_LOGCAT_LINES = 2000
     private const val MAX_BYTES = 2 * 1024 * 1024
+    private const val MAX_COPY_CHARS = 32_000
     private const val DIR = "debug"
     private const val LOGCAT_TIMEOUT_MS = 5000L
 
@@ -119,7 +120,12 @@ object DebugLog {
         // Older files go only after the new one is safely written.
         dir.listFiles()?.forEach { if (it.name != file.name) it.delete() }
         val uri = FileProvider.getUriForFile(c, FileActions.authority(c), file)
-        return linkedMapOf("ok" to true, "uri" to uri.toString())
+        val copyText = if (text.length <= MAX_COPY_CHARS) text else {
+            val headChars = 8_000
+            val tailChars = MAX_COPY_CHARS - headChars - 64
+            text.take(headChars) + "\n\n...[middle of log omitted for clipboard size]...\n\n" + text.takeLast(tailChars)
+        }
+        return linkedMapOf("ok" to true, "uri" to uri.toString(), "copyText" to copyText)
     }
 
     private fun header(c: Context): String {
@@ -129,6 +135,7 @@ object DebugLog {
         return buildString {
             append("Maglev ").append(info.versionName).append(" (").append(code).append(")\n")
             append("Device: ").append(Build.MANUFACTURER).append(' ').append(Build.MODEL).append('\n')
+            append("ABIs: ").append(Build.SUPPORTED_ABIS.joinToString(", ")).append('\n')
             append("Android ").append(Build.VERSION.RELEASE).append(" (API ").append(Build.VERSION.SDK_INT).append(")")
         }
     }

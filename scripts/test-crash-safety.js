@@ -70,8 +70,10 @@ const check = (name, ok) => {
   check('error screen has Reload (retry) and Copy crash report', /retry\(\)/.test(es) && /errorScreenCopy\.copy/.test(es) && /recordCrash\(error/.test(es));
   check('error screen does not need the theme provider', !/useTheme/.test(es));
   const engineError = read('app/engine-error.tsx');
+  const debugLogNative = read('modules/maglev-engine/android/src/main/java/com/maglev/engine/DebugLog.kt');
+  check('timeout Copy details includes status, crash records and bounded redacted native log', /getCrashRecords\(\)/.test(engineError) && /exportDebugLog\(\)/.test(engineError) && /Engine state:/.test(engineError) && /copyText/.test(engineError) && /MAX_COPY_CHARS = 32_000/.test(debugLogNative) && /DebugLogRedactor\.redact/.test(debugLogNative));
   const copyDetailsCallback = engineError.split('const copyDetails = useCallback')[1]?.split('  // Pick folder')[0] ?? '';
-  check('engine timeout Copy details only copies and confirms in place', /Clipboard\.setStringAsync\(details\)[\s\S]*setCopied\(true\)/.test(copyDetailsCallback) && /copied \? 'Copied' : 'Copy details'/.test(engineError) && !/retryEngine/.test(copyDetailsCallback));
+  check('engine timeout Copy details only copies and confirms in place', /Clipboard\.setStringAsync\(details\.join\('\\n'\)\)[\s\S]*setCopied\(true\)/.test(copyDetailsCallback) && /copied \? 'Copied' : 'Copy details'/.test(engineError) && !/retryEngine/.test(copyDetailsCallback));
   const about = read('app/settings/about.tsx');
   check('About shows copy and clear only when the log has entries', /crashCount > 0/.test(about) && /clearCrashLog/.test(about) && /copyCrashReport/.test(about));
   const copy = read('constants/copy.ts');

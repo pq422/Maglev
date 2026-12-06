@@ -630,7 +630,7 @@ export class MaglevEngineBridge implements MaglevEngineApi {
     // NativeConfig is snake_case; accept either casing from the module.
     return res.ok ? toEffectiveConfig(snakeizeKeys<Record<string, unknown>>(res)) : res;
   }
-  public exportDebugLog(): Promise<EngineResult<{ uri: string }>> {
+  public exportDebugLog(): Promise<EngineResult<{ uri: string; copyText?: string }>> {
     return this.route('exportDebugLog');
   }
   public getCrashRecords(): Promise<EngineResult<{ text: string }>> {
